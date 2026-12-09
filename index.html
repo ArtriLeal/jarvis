@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#0d1117">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#262d36;--txt:#e6edf3;--sub:#8b949e;--ok:#2ea043;--acc:#f2a516;--azul:#58a6ff;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(90px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:16px;margin:8px 0 20px}
+.anel{width:76px;height:76px;flex:none}
+.anel circle{fill:none;stroke-width:9}
+.anel text{fill:var(--txt);font-weight:800;font-size:22px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--sub);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px 14px 10px;margin-bottom:14px}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:10px 0 4px;display:flex;justify-content:space-between}
+.item{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer;user-select:none}
+h2+.item,h2+div>.item:first-child{border-top:0}
+.caixa{width:28px;height:28px;border-radius:9px;border:2px solid #3d444d;flex:none;display:grid;place-items:center;font-weight:900;color:#fff;transition:.15s}
+.feito .caixa{background:var(--ok);border-color:var(--ok)}
+.feito .nome{color:var(--sub);text-decoration:line-through}
+.nome{flex:1}
+.nota{display:block;color:var(--sub);font-size:12.5px}
+.fogo{color:var(--acc);font-size:13px;font-weight:700;white-space:nowrap}
+.cont{display:flex;align-items:center;gap:8px}
+.cont button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#21262d;color:var(--txt);font-size:20px;font-weight:700}
+.cont b{min-width:44px;text-align:center}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:#21262d;color:var(--sub);margin-left:6px}
+.x{background:none;border:0;color:#6e7681;font-size:20px;padding:4px 6px}
+form{display:flex;gap:8px;margin-top:8px}
+input,select{background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+input{flex:1;min-width:0}
+.btn{width:100%;padding:15px;border-radius:14px;border:0;background:var(--azul);color:#04111f;font-weight:800;font-size:16px;margin-top:6px}
+.btn.cinza{background:#21262d;color:var(--txt);border:1px solid var(--line)}
+.aviso{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#21262d;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none}
+.aviso.on{opacity:1}
+details summary{cursor:pointer;color:var(--sub);padding:10px 0}
+.semana{display:flex;gap:6px;justify-content:space-between;margin:8px 0}
+.semana div{flex:1;text-align:center;font-size:12px;color:var(--sub)}
+.semana i{display:block;height:34px;border-radius:8px;margin-bottom:4px;background:#21262d}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg class="anel" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" stroke="#21262d"/><circle id="arco" cx="40" cy="40" r="34" stroke="#2ea043" stroke-linecap="round" transform="rotate(-90 40 40)" stroke-dasharray="213.6" stroke-dashoffset="213.6"/><text id="pct" x="40" y="47" text-anchor="middle">0%</text></svg>
+  <div><h1 id="saud">Bom dia</h1><div class="sub" id="data"></div></div>
+</header>
+
+<section><h2>Hoje <span id="hojeConta"></span></h2><div id="tarefas"></div>
+  <form id="novaForm"><input id="nova" placeholder="Nova tarefa…" autocomplete="off">
+  <select id="cat"><option>Trabalho</option><option>Casa</option><option>Pendência</option><option>Dinheiro</option></select></form>
+</section>
+
+<section><h2>Hábitos</h2><div id="habitos"></div></section>
+<section><h2>Diárias <span id="diaConta"></span></h2><div id="diarias"></div></section>
+
+<section><h2>Últimos 7 dias</h2><div class="semana" id="semana"></div></section>
+
+<button class="btn" id="fechar">Fechar o dia → mandar pro Jarvis</button>
+<details><summary>Configurações</summary>
+  <div class="sub">Canal do Jarvis (ntfy) — o Jarvis te passa esse nome:</div>
+  <form id="cfgForm"><input id="topico" placeholder="nome do canal" autocomplete="off"><button class="btn cinza" style="width:auto;margin:0">Salvar</button></form>
+</details>
+</main>
+<div class="aviso" id="aviso"></div>
+
+<script>
+const KEY="jarvis-app-v1";
+const HABITOS=[
+  {id:"dentes_m",nome:"Escovar os dentes (manhã)"},
+  {id:"dentes_n",nome:"Escovar os dentes (noite)"},
+  {id:"agua",nome:"Água",meta:8,un:"copos",nota:"1 copo ≈ 250 ml · meta 2 L"},
+  {id:"comida",nome:"Refeições de verdade",meta:3,un:""},
+  {id:"cel_fora",nome:"Celular fora do quarto pra dormir"},
+  {id:"sono",nome:"Dormir e acordar no horário"},
+];
+const DIARIAS=[
+  {id:"duo_es",nome:"Duolingo — espanhol",nota:"ofensiva de 1.000+ dias"},
+  {id:"duo_xa",nome:"Duolingo — xadrez"},
+  {id:"airlearn",nome:"AirLearn — 2 lições"},
+  {id:"shopee",nome:"Shopee — moedinhas"},
+  {id:"ali",nome:"AliExpress — moedinhas",nota:"jogo das cidades: ir até a última casinha"},
+  {id:"ifood",nome:"iFood — check-in",nota:"nem todo dia tem"},
+  {id:"biblia",nome:"Bíblia — 1 capítulo",nota:"opcional",opc:true},
+];
+const $=s=>document.querySelector(s);
+const hojeStr=(d=new Date())=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let S=JSON.parse(localStorage.getItem(KEY)||"null")||{dias:{},tarefas:[],topico:""};
+const salvar=()=>localStorage.setItem(KEY,JSON.stringify(S));
+function dia(d=hojeStr()){return S.dias[d]||(S.dias[d]={h:{},d:{}})}
+
+// tarefas feitas de outro dia somem; as não feitas continuam
+function virarDia(){
+  const h=hojeStr();
+  S.tarefas=S.tarefas.filter(t=>!t.feita||t.dia===h);
+  const ks=Object.keys(S.dias).sort(); while(ks.length>60) delete S.dias[ks.shift()];
+  salvar();
+}
+function valor(grupo,id){return dia()[grupo][id]||0}
+function feitoHab(h,v){return h.meta? v>=h.meta : !!v}
+function streak(grupo,item){
+  let n=0,d=new Date();
+  const ok=(ds)=>{const x=S.dias[ds];if(!x)return false;const v=x[grupo][item.id]||0;return item.meta?v>=item.meta:!!v};
+  if(!ok(hojeStr(d))) d.setDate(d.getDate()-1);
+  while(ok(hojeStr(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function linhaCheck(grupo,item){
+  const v=valor(grupo,item.id), f=item.meta?v>=item.meta:!!v, s=streak(grupo,item);
+  const el=document.createElement("div"); el.className="item"+(f?" feito":"");
+  if(item.meta){
+    el.innerHTML=`<span class="caixa">${f?"✓":""}</span><span class="nome">${item.nome}${item.nota?`<span class="nota">${item.nota}</span>`:""}</span>
+      <span class="cont"><button data-m>−</button><b>${v}/${item.meta}</b><button data-p>+</button></span>`;
+    el.querySelector("[data-m]").onclick=e=>{e.stopPropagation();dia()[grupo][item.id]=Math.max(0,v-1);salvar();tela()};
+    el.querySelector("[data-p]").onclick=e=>{e.stopPropagation();dia()[grupo][item.id]=v+1;salvar();tela();if(v+1===item.meta)aviso("Meta batida 💪")};
+  }else{
+    el.innerHTML=`<span class="caixa">${f?"✓":""}</span><span class="nome">${item.nome}${item.nota?`<span class="nota">${item.nota}</span>`:""}</span>${s>1?`<span class="fogo">🔥 ${s}</span>`:""}`;
+    el.onclick=()=>{dia()[grupo][item.id]=f?0:1;salvar();tela()};
+  }
+  return el;
+}
+function tela(){
+  virarDia();
+  const agora=new Date(), hr=agora.getHours();
+  $("#saud").textContent=hr<12?"Bom dia, Ranieri":hr<18?"Boa tarde, Ranieri":"Boa noite, Ranieri";
+  $("#data").textContent=agora.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  // tarefas
+  const T=$("#tarefas"); T.innerHTML="";
+  const ordem=[...S.tarefas].sort((a,b)=>a.feita-b.feita);
+  if(!ordem.length) T.innerHTML=`<div class="sub" style="padding:10px 0">Nada ainda. Coloca as 3 coisas mais importantes de hoje.</div>`;
+  ordem.forEach(t=>{
+    const el=document.createElement("div"); el.className="item"+(t.feita?" feito":"");
+    const atras=!t.feita&&t.dia<hojeStr();
+    el.innerHTML=`<span class="caixa">${t.feita?"✓":""}</span><span class="nome">${t.txt}<span class="tag">${t.cat}</span>${atras?'<span class="tag" style="color:#f85149">de antes</span>':""}</span><button class="x" title="apagar">×</button>`;
+    el.onclick=()=>{t.feita=!t.feita;t.dia=hojeStr();salvar();tela()};
+    el.querySelector(".x").onclick=e=>{e.stopPropagation();S.tarefas=S.tarefas.filter(x=>x!==t);salvar();tela()};
+    T.appendChild(el);
+  });
+  const H=$("#habitos"); H.innerHTML=""; HABITOS.forEach(h=>H.appendChild(linhaCheck("h",h)));
+  const D=$("#diarias"); D.innerHTML=""; DIARIAS.forEach(d=>D.appendChild(linhaCheck("d",d)));
+  // contagem e anel
+  const tf=S.tarefas.filter(t=>t.feita).length, tt=S.tarefas.length;
+  const hf=HABITOS.filter(h=>feitoHab(h,valor("h",h.id))).length;
+  const obrig=DIARIAS.filter(d=>!d.opc), df=obrig.filter(d=>valor("d",d.id)).length;
+  $("#hojeConta").textContent=tt?`${tf}/${tt}`:"";
+  $("#diaConta").textContent=`${df}/${obrig.length}`+(df===obrig.length?" ✓":"");
+  const total=tt+HABITOS.length+obrig.length, feito=tf+hf+df, p=total?Math.round(feito/total*100):0;
+  $("#pct").textContent=p+"%"; $("#arco").style.strokeDashoffset=213.6*(1-p/100);
+  dia().pct=p; salvar();
+  // semana
+  const W=$("#semana"); W.innerHTML="";
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=hojeStr(d),x=S.dias[ds],q=x&&x.pct||0;
+    W.innerHTML+=`<div><i style="background:${q?`rgba(46,160,67,${.25+q/133})`:"#21262d"}"></i>${d.toLocaleDateString("pt-BR",{weekday:"short"}).slice(0,3)}</div>`}
+  $("#topico").value=S.topico||"";
+}
+function aviso(t){const a=$("#aviso");a.textContent=t;a.classList.add("on");clearTimeout(a._t);a._t=setTimeout(()=>a.classList.remove("on"),2200)}
+
+$("#novaForm").onsubmit=e=>{e.preventDefault();const t=$("#nova").value.trim();if(!t)return;
+  S.tarefas.push({txt:t,cat:$("#cat").value,feita:false,dia:hojeStr()});$("#nova").value="";salvar();tela()};
+$("#cfgForm").onsubmit=e=>{e.preventDefault();S.topico=$("#topico").value.trim();salvar();aviso("Salvo ✓")};
+$("#fechar").onclick=async()=>{
+  if(!S.topico){aviso("Coloca o canal do Jarvis nas Configurações");$("details").open=true;return}
+  const x=dia(), m=(g,l)=>l.map(i=>`${(i.meta?(x[g][i.id]||0)>=i.meta:x[g][i.id])?"✓":"✗"} ${i.nome}${i.meta?` (${x[g][i.id]||0}/${i.meta})`:""}`).join("; ");
+  const txt=`Superapp | Fechou o dia ${hojeStr()} (${x.pct||0}%) | Tarefas: ${S.tarefas.map(t=>`${t.feita?"✓":"✗"} ${t.txt} [${t.cat}]`).join("; ")||"nenhuma"} || Hábitos: ${m("h",HABITOS)} || Diárias: ${m("d",DIARIAS)} |`;
+  try{const r=await fetch("https://ntfy.sh/"+encodeURIComponent(S.topico),{method:"POST",body:txt});
+    aviso(r.ok?"Mandado pro Jarvis ✓":"Deu erro, tenta de novo")}catch{aviso("Sem internet agora")}
+};
+tela();
+setInterval(()=>{if(dia()&&document.visibilityState==="visible")tela()},60000);
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
