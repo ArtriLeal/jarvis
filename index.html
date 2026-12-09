@@ -43,6 +43,14 @@ input{flex:1;min-width:0}
 details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 .semana{display:flex;gap:6px;justify-content:space-between;margin:8px 0}
 .semana div{flex:1;text-align:center;font-size:12px;color:var(--sub)}
+.recado{border-color:#1f6feb55;background:linear-gradient(180deg,#0f1b2d,#161b22)}
+.recado p{margin:4px 0 8px;white-space:pre-line;font-size:15px}
+.din .linha{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.din .linha:first-of-type{border-top:0}
+.din .total{font-size:28px;font-weight:800;margin:2px 0 6px}
+.ent{color:#3fb950}.sai{color:#f85149}
+.meta{background:#2d2006;border:1px solid #9e6a03;border-radius:12px;padding:10px 12px;margin:8px 0 4px;font-size:14px}
+.alerta{color:#f85149;font-size:13.5px;margin:6px 0 4px}
 .semana i{display:block;height:34px;border-radius:8px;margin-bottom:4px;background:#21262d}
 </style>
 </head>
@@ -52,6 +60,9 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
   <svg class="anel" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" stroke="#21262d"/><circle id="arco" cx="40" cy="40" r="34" stroke="#2ea043" stroke-linecap="round" transform="rotate(-90 40 40)" stroke-dasharray="213.6" stroke-dashoffset="213.6"/><text id="pct" x="40" y="47" text-anchor="middle">0%</text></svg>
   <div><h1 id="saud">Bom dia</h1><div class="sub" id="data"></div></div>
 </header>
+
+<section class="recado" id="recadoBox" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
+<section class="din" id="dinBox" hidden><h2>Dinheiro <span id="dinData"></span></h2><div id="din"></div></section>
 
 <section><h2>Hoje <span id="hojeConta"></span></h2><div id="tarefas"></div>
   <form id="novaForm"><input id="nova" placeholder="Nova tarefa…" autocomplete="off">
@@ -164,7 +175,7 @@ function aviso(t){const a=$("#aviso");a.textContent=t;a.classList.add("on");clea
 
 $("#novaForm").onsubmit=e=>{e.preventDefault();const t=$("#nova").value.trim();if(!t)return;
   S.tarefas.push({txt:t,cat:$("#cat").value,feita:false,dia:hojeStr()});$("#nova").value="";salvar();tela()};
-$("#cfgForm").onsubmit=e=>{e.preventDefault();S.topico=$("#topico").value.trim();salvar();aviso("Salvo ✓")};
+$("#cfgForm").onsubmit=e=>{e.preventDefault();S.topico=$("#topico").value.trim();salvar();aviso("Salvo ✓");buscarJarvis()};
 $("#fechar").onclick=async()=>{
   if(!S.topico){aviso("Coloca o canal do Jarvis nas Configurações");$("details").open=true;return}
   const x=dia(), m=(g,l)=>l.map(i=>`${(i.meta?(x[g][i.id]||0)>=i.meta:x[g][i.id])?"✓":"✗"} ${i.nome}${i.meta?` (${x[g][i.id]||0}/${i.meta})`:""}`).join("; ");
@@ -172,6 +183,41 @@ $("#fechar").onclick=async()=>{
   try{const r=await fetch("https://ntfy.sh/"+encodeURIComponent(S.topico),{method:"POST",body:txt});
     aviso(r.ok?"Mandado pro Jarvis ✓":"Deu erro, tenta de novo")}catch{aviso("Sem internet agora")}
 };
+// ---- dados que o Jarvis manda (ntfy) ----
+const base=()=>(S.topico||"").replace(/-dados$/,"");
+const brl=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+async function ultimo(topico){
+  const r=await fetch(`https://ntfy.sh/${encodeURIComponent(topico)}/json?poll=1&since=24h`);
+  const ls=(await r.text()).trim().split("\n").filter(Boolean).map(l=>JSON.parse(l)).filter(m=>m.event==="message");
+  return ls[ls.length-1];
+}
+function desenharJarvis(){
+  const R=S.recado, P=S.painel;
+  if(R){$("#recadoBox").hidden=false;$("#recado").textContent=(R.title?R.title+"\n":"")+R.message;
+    $("#recadoHora").textContent=new Date(R.time*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+  if(P){
+    $("#dinBox").hidden=false; $("#dinData").textContent="atualizado "+P.atualizado.slice(8,10)+"/"+P.atualizado.slice(5,7);
+    const tot=P.saldo.reduce((a,x)=>a+x.valor,0), hoje=hojeStr();
+    let h=`<div class="total">R$ ${brl(tot)}</div><div class="sub">${P.saldo.map(x=>`${x.onde} ${brl(x.valor)}`).join(" · ")}${P.separado?`<br>Separado: ${P.separado}`:""}</div>`;
+    if(P.meta){const dias=Math.round((new Date(P.meta.data+"T12:00")-new Date(hoje+"T12:00"))/864e5);
+      h+=`<div class="meta">🎯 ${P.meta.texto} — ${dias>0?`faltam ${dias} dia${dias>1?"s":""}`:dias===0?"é HOJE":"passou"}</div>`}
+    let saldo=tot;
+    P.proximos.filter(x=>x.data>=hoje).forEach(x=>{saldo+=x.tipo==="entra"?x.valor:-x.valor;
+      h+=`<div class="linha"><span>${x.data.slice(8,10)}/${x.data.slice(5,7)} · ${x.o_que}${x.nota?` <span class="sub">(${x.nota})</span>`:""}</span><b class="${x.tipo==="entra"?"ent":"sai"}">${x.tipo==="entra"?"+":"−"}${brl(x.valor)}</b></div>`});
+    h+=`<div class="linha"><span class="sub">Fica depois disso</span><b class="${saldo<0?"sai":"ent"}">R$ ${brl(saldo)}</b></div>`;
+    if(P.alerta) h+=`<div class="alerta">⚠ ${P.alerta}</div>`;
+    $("#din").innerHTML=h;
+  }
+}
+async function buscarJarvis(){
+  if(!S.topico) return;
+  try{const r=await ultimo(base()); if(r){S.recado={title:r.title||"",message:r.message,time:r.time};}}catch{}
+  try{const p=await ultimo(base()+"-painel"); if(p){S.painel=JSON.parse(p.message);}}catch{}
+  salvar(); desenharJarvis();
+}
+desenharJarvis(); buscarJarvis(); setInterval(buscarJarvis,5*60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscarJarvis()});
+
 tela();
 setInterval(()=>{if(dia()&&document.visibilityState==="visible")tela()},60000);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
