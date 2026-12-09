@@ -51,6 +51,9 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 .ent{color:#3fb950}.sai{color:#f85149}
 .meta{background:#2d2006;border:1px solid #9e6a03;border-radius:12px;padding:10px 12px;margin:8px 0 4px;font-size:14px}
 .alerta{color:#f85149;font-size:13.5px;margin:6px 0 4px}
+.barra{height:14px;background:#21262d;border-radius:99px;overflow:hidden;margin:8px 0 6px}
+.barra i{display:block;height:100%;background:linear-gradient(90deg,#2ea043,#3fb950);border-radius:99px;transition:width .4s}
+.big{font-size:26px;font-weight:800}
 .semana i{display:block;height:34px;border-radius:8px;margin-bottom:4px;background:#21262d}
 </style>
 </head>
@@ -63,6 +66,13 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 
 <section class="recado" id="recadoBox" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
 <section class="din" id="dinBox" hidden><h2>Dinheiro <span id="dinData"></span></h2><div id="din"></div></section>
+
+<section id="b99"><h2>99 hoje <span id="h99"></span></h2>
+  <div><span class="big" id="t99">R$ 0,00</span> <span class="sub" id="m99">de R$ 100</span></div>
+  <div class="barra"><i id="bar99" style="width:0"></i></div>
+  <div class="sub" id="l99"></div>
+  <form id="f99"><input id="v99" inputmode="decimal" placeholder="Somar na mão (ex.: 12,50)" autocomplete="off"><button class="btn cinza" style="width:auto;margin:0">+</button></form>
+</section>
 
 <section><h2>Hoje <span id="hojeConta"></span></h2><div id="tarefas"></div>
   <form id="novaForm"><input id="nova" placeholder="Nova tarefa…" autocomplete="off">
@@ -209,13 +219,25 @@ function desenharJarvis(){
     $("#din").innerHTML=h;
   }
 }
+function desenhar99(){
+  const H=S.hoje&&S.hoje.data===hojeStr()?S.hoje:{total:0,itens:[],meta:100};
+  const man=dia().m99||[], tot=H.total+man.reduce((a,b)=>a+b,0), meta=H.meta||100;
+  $("#t99").textContent="R$ "+brl(tot); $("#m99").textContent="de R$ "+brl(meta)+(tot>=meta?" ✓ meta batida":"");
+  $("#bar99").style.width=Math.min(100,tot/meta*100)+"%";
+  const ls=[...H.itens.map(i=>`${i.hora} ${i.de}: ${brl(i.valor)}`),...man.map(v=>`na mão: ${brl(v)}`)];
+  $("#l99").textContent=ls.length?ls.join(" · "):"Os ganhos entram sozinhos pelas notificações (e pelo saque na Bipa).";
+  $("#h99").textContent=H.itens.length?"automático ✓":"";
+}
+$("#f99").onsubmit=e=>{e.preventDefault();const v=parseFloat($("#v99").value.replace(/\./g,"").replace(",","."));
+  if(!(v>0))return;(dia().m99=dia().m99||[]).push(v);$("#v99").value="";salvar();desenhar99();aviso("Somado ✓")};
 async function buscarJarvis(){
   if(!S.topico) return;
   try{const r=await ultimo(base()); if(r){S.recado={title:r.title||"",message:r.message,time:r.time};}}catch{}
   try{const p=await ultimo(base()+"-painel"); if(p){S.painel=JSON.parse(p.message);}}catch{}
-  salvar(); desenharJarvis();
+  try{const h=await ultimo(base()+"-hoje"); if(h){S.hoje=JSON.parse(h.message);}}catch{}
+  salvar(); desenharJarvis(); desenhar99();
 }
-desenharJarvis(); buscarJarvis(); setInterval(buscarJarvis,5*60000);
+desenharJarvis(); desenhar99(); buscarJarvis(); setInterval(buscarJarvis,5*60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscarJarvis()});
 
 tela();
