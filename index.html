@@ -18,6 +18,10 @@ header{display:flex;align-items:center;gap:16px;margin:8px 0 20px}
 .anel text{fill:var(--txt);font-weight:800;font-size:22px}
 h1{font-size:22px;margin:0}
 .sub{color:var(--sub);font-size:14px}
+.ct{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.ct:first-of-type{border-top:0}
+.ct .n{flex:1;min-width:0}.ct .n b{display:block;font-size:15px}.ct .t{font-variant-numeric:tabular-nums;font-size:22px;font-weight:800}.ct .t small{font-size:13px;color:var(--sub);font-weight:600}
+.ct button{background:#21262d;border:0;color:var(--txt);border-radius:10px;padding:8px 9px;font-size:15px}.ct .rz{background:#3d1d1d}
+.ctab{display:flex;gap:6px;margin:4px 0 6px}.ctab button{flex:1;padding:8px;border-radius:10px;border:0;background:#21262d;color:var(--sub);font-weight:700}.ctab .on{background:var(--azul);color:#04111f}
 section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px 14px 10px;margin-bottom:14px}
 h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:10px 0 4px;display:flex;justify-content:space-between}
 .item{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer;user-select:none}
@@ -64,6 +68,12 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
   <div><h1 id="saud">Bom dia</h1><div class="sub" id="data"></div></div>
 </header>
 
+<section id="cBox"><h2>Contadores</h2>
+  <div class="ctab"><button data-k="up" class="on">Dias desde</button><button data-k="down">Faltam</button></div>
+  <div id="cLista"></div>
+  <form id="cForm" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="cNome" placeholder="Novo contador…" autocomplete="off" style="flex:2;min-width:120px"><input id="cData" type="datetime-local" style="flex:2;min-width:150px"><label class="sub" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="cDisc">discreto</label><button class="btn cinza" style="width:auto;margin:0">+</button></form>
+  <input type="datetime-local" id="cPick" style="position:absolute;opacity:0;pointer-events:none;width:0">
+</section>
 <section class="recado" id="recadoBox" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
 <section class="din" id="dinBox" hidden><h2>Dinheiro <span id="dinData"></span></h2><div id="din"></div></section>
 
@@ -244,6 +254,43 @@ async function buscarJarvis(){
 desenharJarvis(); desenhar99(); buscarJarvis(); setInterval(buscarJarvis,5*60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscarJarvis()});
 
+
+// ---- Contadores (dias desde / faltam) ----
+S.cont=S.cont||[];let cAba="up",cVer={};
+const cId=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,"0");
+const dur=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,x=Math.floor(ms/1e3)%60;return{d,txt:`${d}<small>d</small> ${pad(h)}:${pad(m)}:${pad(x)}`}};
+const paraLocal=t=>{const d=new Date(t-new Date(t).getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
+function cPegar(t,cb){const i=$("#cPick");i.value=paraLocal(t);i.onchange=()=>{if(i.value)cb(new Date(i.value).getTime())};try{i.showPicker()}catch(e){const v=prompt("Data e hora (AAAA-MM-DD HH:MM)",paraLocal(t).replace("T"," "));if(v)cb(new Date(v.replace(" ","T")).getTime())}}
+function cZerar(c,t){if(c.tipo==="up"){const feito=t-c.t;if(feito>(c.rec||0))c.rec=feito;c.rz=(c.rz||0)+1}c.t=t;salvar();cDesenhar();aviso(c.tipo==="up"?"Zerado. Bora de novo 💪":"Data mudada")}
+function cDesenhar(){
+  document.querySelectorAll(".ctab button").forEach(b=>b.classList.toggle("on",b.dataset.k===cAba));
+  const L=$("#cLista");L.innerHTML="";const agora=Date.now();
+  S.cont.filter(c=>c.tipo===cAba).forEach(c=>{
+    const el=document.createElement("div");el.className="ct";
+    const nome=c.disc&&!cVer[c.id]?"••••••":c.nome;
+    const fim=c.tipo==="down"&&c.t<=agora;
+    const rec=c.tipo==="up"&&c.rec?`<span class="sub">recorde ${dur(Math.max(c.rec,agora-c.t)).d}d · zerou ${c.rz}x</span>`:"";
+    el.innerHTML=`<div class="n"><b>${nome.replace(/</g,"&lt;")}</b><div class="t" data-t>${fim?"CONCLUÍDO ✅":""}</div>${rec}</div>`+
+      (c.tipo==="up"?`<button class="rz" data-a="z" title="Zerar agora">↺</button><button data-a="h" title="Zerar em outra hora">🕒</button>`:`<button data-a="h" title="Mudar data">🕒</button>`)+
+      `<button data-a="e" title="Renomear">✎</button><button data-a="x" title="Apagar">🗑</button>`;
+    el.querySelector(".n").onclick=()=>{if(c.disc){cVer[c.id]=1;cDesenhar();setTimeout(()=>{delete cVer[c.id];cDesenhar()},5000)}};
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>{const a=b.dataset.a;
+      if(a==="z"&&confirm("Zerar agora?"))cZerar(c,Date.now());
+      if(a==="h")cPegar(c.t,t=>cZerar(c,t));
+      if(a==="e"){const n=prompt("Nome",c.nome);if(n){c.nome=n.trim();salvar();cDesenhar()}}
+      if(a==="x"&&confirm("Apagar \""+nome+"\"?")){S.cont=S.cont.filter(k=>k!==c);salvar();cDesenhar()}});
+    el._c=c;L.appendChild(el)});
+  if(!L.children.length)L.innerHTML='<div class="sub" style="padding:8px 0">Nada aqui ainda.</div>';
+  cTick()}
+function cTick(){const agora=Date.now();document.querySelectorAll("#cLista .ct").forEach(el=>{const c=el._c;if(!c)return;if(c.tipo==="down"&&c.t<=agora)return;el.querySelector("[data-t]").innerHTML=(c.tipo==="down"?"faltam ":"")+dur(c.tipo==="up"?agora-c.t:c.t-agora).txt})}
+document.querySelectorAll(".ctab button").forEach(b=>b.onclick=()=>{cAba=b.dataset.k;cDesenhar()});
+$("#cForm").onsubmit=e=>{e.preventDefault();const n=$("#cNome").value.trim();if(!n)return;
+  const v=$("#cData").value;const t=v?new Date(v).getTime():Date.now();
+  S.cont.push({id:cId(),nome:n,tipo:cAba,t,disc:$("#cDisc").checked});salvar();$("#cNome").value="";$("#cData").value="";$("#cDisc").checked=false;cDesenhar()};
+// importar do Jarvis: #c=<base64 JSON> (fica só no aparelho)
+if(location.hash.startsWith("#c=")){try{const a=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));a.forEach(c=>{if(!S.cont.some(k=>k.nome===c.nome&&k.tipo===c.tipo))S.cont.push({id:cId(),...c})});salvar();aviso("Contadores importados")}catch(e){}history.replaceState(null,"",location.pathname)}
+cDesenhar();setInterval(()=>{if(document.visibilityState==="visible")cTick()},1000);
 tela();
 setInterval(()=>{if(dia()&&document.visibilityState==="visible")tela()},60000);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
