@@ -106,7 +106,8 @@ const DIARIAS=[
   {id:"duo_es",nome:"Duolingo — espanhol",nota:"ofensiva de 1.000+ dias"},
   {id:"duo_xa",nome:"Duolingo — xadrez"},
   {id:"airlearn",nome:"AirLearn — 2 lições"},
-  {id:"shopee",nome:"Shopee — moedinhas"},
+  {id:"shopee",nome:"Shopee — check-in",nota:"automático (o Jarvis faz e marca sozinho)"},
+  {id:"shopee_m",nome:"Shopee — missões na mão",nota:"vídeos 60 s · tecnologia 30 s · produtos 2× · live 60 s · Candy",link:"https://shopee.com.br/shopee-coins"},
   {id:"ali",nome:"AliExpress — moedinhas",nota:"jogo das cidades: ir até a última casinha"},
   {id:"ifood",nome:"iFood — check-in",nota:"nem todo dia tem"},
   {id:"biblia",nome:"Bíblia — 1 capítulo",nota:"opcional",opc:true},
@@ -142,7 +143,7 @@ function linhaCheck(grupo,item){
     el.querySelector("[data-m]").onclick=e=>{e.stopPropagation();dia()[grupo][item.id]=Math.max(0,v-1);salvar();tela()};
     el.querySelector("[data-p]").onclick=e=>{e.stopPropagation();dia()[grupo][item.id]=v+1;salvar();tela();if(v+1===item.meta)aviso("Meta batida 💪")};
   }else{
-    el.innerHTML=`<span class="caixa">${f?"✓":""}</span><span class="nome">${item.nome}${item.nota?`<span class="nota">${item.nota}</span>`:""}</span>${s>1?`<span class="fogo">🔥 ${s}</span>`:""}`;
+    el.innerHTML=`<span class="caixa">${f?"✓":""}</span><span class="nome">${item.nome}${item.nota?`<span class="nota">${item.nota}</span>`:""}</span>${item.link?`<a class="tag" style="text-decoration:none;color:var(--azul)" href="${item.link}" onclick="event.stopPropagation()">abrir ↗</a>`:""}${s>1?`<span class="fogo">🔥 ${s}</span>`:""}`;
     el.onclick=()=>{dia()[grupo][item.id]=f?0:1;salvar();tela()};
   }
   return el;
@@ -233,6 +234,9 @@ $("#f99").onsubmit=e=>{e.preventDefault();const v=parseFloat($("#v99").value.rep
 async function buscarJarvis(){
   if(!S.topico) return;
   try{const r=await ultimo(base()); if(r){S.recado={title:r.title||"",message:r.message,time:r.time};}}catch{}
+  try{const r=await fetch(`https://ntfy.sh/${encodeURIComponent(base())}/json?poll=1&since=24h`);
+    const ms=(await r.text()).trim().split("\n").filter(Boolean).map(l=>JSON.parse(l));
+    if(ms.some(m=>m.title==="Check-ins feitos ✓"&&hojeStr(new Date(m.time*1000))===hojeStr()&&/Shopee: .*check-in/.test(m.message))){dia().d.shopee=1;tela()}}catch{}
   try{const p=await ultimo(base()+"-painel"); if(p){S.painel=JSON.parse(p.message);}}catch{}
   try{const h=await ultimo(base()+"-hoje"); if(h){S.hoje=JSON.parse(h.message);}}catch{}
   salvar(); desenharJarvis(); desenhar99();
