@@ -22,6 +22,10 @@ h1{font-size:22px;margin:0}
 .ct .n{flex:1;min-width:0}.ct .n b{display:block;font-size:15px}.ct .t{font-variant-numeric:tabular-nums;font-size:19px;font-weight:800;white-space:nowrap}.ct .t small{font-size:12px;color:var(--sub);font-weight:600}
 .ct button{background:#21262d;border:0;color:var(--txt);border-radius:10px;padding:8px 9px;font-size:15px}.ct .rz{background:#3d1d1d}
 .ctab{display:flex;gap:6px;margin:4px 0 6px}.ctab button{flex:1;padding:8px;border-radius:10px;border:0;background:#21262d;color:var(--sub);font-weight:700}.ctab .on{background:var(--azul);color:#04111f}
+main [data-pg]:not(.pg){display:none!important}
+#abas{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:9}
+#abas button{flex:1;background:none;border:0;color:var(--sub);font-size:20px;padding:6px 0;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#abas span{font-size:12px;font-weight:700}#abas .on{color:var(--txt);background:#21262d}
 section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px 14px 10px;margin-bottom:14px}
 h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:10px 0 4px;display:flex;justify-content:space-between}
 .item{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer;user-select:none}
@@ -42,7 +46,7 @@ input,select{background:#0d1117;color:var(--txt);border:1px solid var(--line);bo
 input{flex:1;min-width:0}
 .btn{width:100%;padding:15px;border-radius:14px;border:0;background:var(--azul);color:#04111f;font-weight:800;font-size:16px;margin-top:6px}
 .btn.cinza{background:#21262d;color:var(--txt);border:1px solid var(--line)}
-.aviso{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#21262d;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none}
+.aviso{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#21262d;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none}
 .aviso.on{opacity:1}
 details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 .semana{display:flex;gap:6px;justify-content:space-between;margin:8px 0}
@@ -68,38 +72,39 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
   <div><h1 id="saud">Bom dia</h1><div class="sub" id="data"></div></div>
 </header>
 
-<section id="cBox"><h2>Contadores</h2>
+<section id="cBox" data-pg="cont"><h2>Contadores</h2>
   <div class="ctab"><button data-k="up" class="on">Dias desde</button><button data-k="down">Faltam</button></div>
   <div id="cLista"></div>
   <form id="cForm" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="cNome" placeholder="Novo contador…" autocomplete="off" style="flex:2;min-width:120px"><input id="cData" type="datetime-local" style="flex:2;min-width:150px"><label class="sub" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="cDisc">discreto</label><button class="btn cinza" style="width:auto;margin:0">+</button></form>
   <input type="datetime-local" id="cPick" style="position:absolute;opacity:0;pointer-events:none;width:0">
 </section>
-<section class="recado" id="recadoBox" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
-<section class="din" id="dinBox" hidden><h2>Dinheiro <span id="dinData"></span></h2><div id="din"></div></section>
+<section class="recado" id="recadoBox" data-pg="hoje" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
+<section class="din" id="dinBox" data-pg="din" hidden><h2>Dinheiro <span id="dinData"></span></h2><div id="din"></div></section>
 
-<section id="b99"><h2>99 hoje <span id="h99"></span></h2>
+<section id="b99" data-pg="din"><h2>99 hoje <span id="h99"></span></h2>
   <div><span class="big" id="t99">R$ 0,00</span> <span class="sub" id="m99">de R$ 100</span></div>
   <div class="barra"><i id="bar99" style="width:0"></i></div>
   <div class="sub" id="l99"></div>
   <form id="f99"><input id="v99" inputmode="decimal" placeholder="Somar na mão (ex.: 12,50)" autocomplete="off"><button class="btn cinza" style="width:auto;margin:0">+</button></form>
 </section>
 
-<section><h2>Hoje <span id="hojeConta"></span></h2><div id="tarefas"></div>
+<section data-pg="hoje"><h2>Hoje <span id="hojeConta"></span></h2><div id="tarefas"></div>
   <form id="novaForm"><input id="nova" placeholder="Nova tarefa…" autocomplete="off">
   <select id="cat"><option>Trabalho</option><option>Casa</option><option>Pendência</option><option>Dinheiro</option></select></form>
 </section>
 
-<section><h2>Hábitos</h2><div id="habitos"></div></section>
-<section><h2>Diárias <span id="diaConta"></span></h2><div id="diarias"></div></section>
+<section data-pg="hoje"><h2>Hábitos</h2><div id="habitos"></div></section>
+<section data-pg="hoje"><h2>Diárias <span id="diaConta"></span></h2><div id="diarias"></div></section>
 
-<section><h2>Últimos 7 dias</h2><div class="semana" id="semana"></div></section>
+<section data-pg="hoje"><h2>Últimos 7 dias</h2><div class="semana" id="semana"></div></section>
 
-<button class="btn" id="fechar">Fechar o dia → mandar pro Jarvis</button>
-<details><summary>Configurações</summary>
+<button class="btn" id="fechar" data-pg="hoje">Fechar o dia → mandar pro Jarvis</button>
+<details data-pg="hoje"><summary>Configurações</summary>
   <div class="sub">Canal do Jarvis (ntfy) — o Jarvis te passa esse nome:</div>
   <form id="cfgForm"><input id="topico" placeholder="nome do canal" autocomplete="off"><button class="btn cinza" style="width:auto;margin:0">Salvar</button></form>
 </details>
 </main>
+<nav id="abas"><button data-p="hoje">✅<span>Hoje</span></button><button data-p="cont">⏱️<span>Contadores</span></button><button data-p="din">💰<span>Dinheiro</span></button></nav>
 <div class="aviso" id="aviso"></div>
 
 <script>
@@ -294,6 +299,11 @@ cDesenhar();setInterval(()=>{if(document.visibilityState==="visible")cTick()},10
 tela();
 setInterval(()=>{if(dia()&&document.visibilityState==="visible")tela()},60000);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+// ---- abas ----
+function irPara(p){S.aba=p;salvar();document.querySelectorAll("main [data-pg]").forEach(e=>e.classList.toggle("pg",e.dataset.pg===p));document.querySelectorAll("#abas button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));scrollTo(0,0)}
+document.querySelectorAll("#abas button").forEach(b=>b.onclick=()=>irPara(b.dataset.p));
+irPara(S.aba||"hoje");
 </script>
 </body>
 </html>
