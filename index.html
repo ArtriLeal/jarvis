@@ -281,7 +281,7 @@ function cDesenhar(){
     const rec=c.tipo==="up"&&c.rec?`<span class="sub">recorde ${dur(Math.max(c.rec,agora-c.t)).d}d · zerou ${c.rz}x</span>`:"";
     el.innerHTML=`<div class="n"><b>${nome.replace(/</g,"&lt;")}</b><div class="t" data-t>${fim?"CONCLUÍDO ✅":""}</div>${rec}</div>`+
       (cMenu===c.id?`<span class="menu"><button data-a="e">✎ Editar</button> <button data-a="x">🗑 Excluir</button></span>`:(c.tipo==="up"?`<button class="rz" data-a="h" title="Zerar (escolhe a hora)">↺</button>`:`<button data-a="h" title="Mudar data">🕒</button>`));
-    let lp;el.addEventListener("touchstart",()=>{lp=setTimeout(()=>{cMenu=c.id;navigator.vibrate&&navigator.vibrate(30);cDesenhar();clearTimeout(cMenuT);cMenuT=setTimeout(()=>{cMenu=null;cDesenhar()},6000)},550)},{passive:true});["touchend","touchmove","touchcancel"].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(lp),{passive:true}));el.oncontextmenu=e=>{e.preventDefault();cMenu=c.id;cDesenhar()};
+    let lp;el.addEventListener("touchstart",()=>{lp=setTimeout(()=>{cMenu=c.id;navigator.vibrate&&navigator.vibrate(30);cDesenhar();clearTimeout(cMenuT);cMenuT=setTimeout(()=>{cMenu=null;cDesenhar()},5000)},550)},{passive:true});["touchend","touchmove","touchcancel"].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(lp),{passive:true}));el.oncontextmenu=e=>{e.preventDefault();cMenu=c.id;cDesenhar()};
     el.querySelector(".n").onclick=()=>{if(c.disc){cVer[c.id]=1;cDesenhar();setTimeout(()=>{delete cVer[c.id];cDesenhar()},5000)}};
     el.querySelectorAll("button").forEach(b=>b.onclick=()=>{const a=b.dataset.a;
       if(a==="h")cPegar(c.tipo==="up"?Date.now():c.t,t=>cZerar(c,t));cMenu=null;
@@ -293,7 +293,7 @@ function cDesenhar(){
 function cTick(){const agora=Date.now();document.querySelectorAll("#cLista .ct").forEach(el=>{const c=el._c;if(!c)return;if(c.tipo==="down"&&c.t<=agora)return;el.querySelector("[data-t]").innerHTML=dur(c.tipo==="up"?agora-c.t:c.t-agora).txt})}
 document.querySelectorAll(".ctab button").forEach(b=>b.onclick=()=>{cAba=b.dataset.k;cDesenhar()});
 let cFT;const cFechar=()=>{clearTimeout(cFT);$("#cForm").hidden=true;$("#cNovo").hidden=false};
-const cAdiar=()=>{clearTimeout(cFT);cFT=setTimeout(cFechar,30000)};
+const cAdiar=()=>{clearTimeout(cFT);cFT=setTimeout(cFechar,5000)};
 $("#cNovo").onclick=()=>{$("#cForm").hidden=false;$("#cNovo").hidden=true;$("#cNome").focus();cAdiar()};
 $("#cCanc").onclick=()=>{$("#cNome").value="";$("#cData").value="";cFechar()};
 ["input","change","focusin"].forEach(ev=>$("#cForm").addEventListener(ev,cAdiar));
