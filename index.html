@@ -77,7 +77,7 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
   <div class="ctab"><button data-k="up" class="on">Dias desde</button><button data-k="down">Faltam</button></div>
   <div id="cLista"></div>
   <button class="btn cinza" id="cNovo" type="button" style="margin-top:8px">+ Novo contador</button>
-  <form id="cForm" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="cNome" placeholder="Novo contador…" autocomplete="off" style="flex:2;min-width:120px"><input id="cData" type="datetime-local" style="flex:2;min-width:150px"><label class="sub" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="cDisc">discreto</label><button class="btn cinza" style="width:auto;margin:0">+</button></form>
+  <form id="cForm" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="cNome" placeholder="Novo contador…" autocomplete="off" style="flex:2;min-width:120px"><input id="cData" type="datetime-local" style="flex:2;min-width:150px"><label class="sub" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="cDisc">discreto</label><button class="btn cinza" style="width:auto;margin:0">+</button><button type="button" id="cCanc" class="btn cinza" style="width:auto;margin:0;background:#21262d;color:var(--txt)">Cancelar</button></form>
   <input type="datetime-local" id="cPick" style="position:absolute;opacity:0;pointer-events:none;width:0">
 </section>
 <section class="recado" id="recadoBox" data-pg="hoje" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
@@ -269,7 +269,7 @@ const pad=n=>String(n).padStart(2,"0");
 const dur=ms=>{ms=Math.max(0,ms);const v=[Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60],u="dhms";let i=v.findIndex(x=>x>0);if(i<0)i=3;return{d:v[0],txt:v.slice(i).map((x,k)=>`${x}<small>${u[i+k]}</small>`).join(" ")}};
 const paraLocal=t=>{const d=new Date(t-new Date(t).getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
 function cPegar(t,cb){const i=$("#cPick");i.value=paraLocal(t);i.onchange=()=>{if(i.value)cb(new Date(i.value).getTime())};try{i.showPicker()}catch(e){const v=prompt("Data e hora (AAAA-MM-DD HH:MM)",paraLocal(t).replace("T"," "));if(v)cb(new Date(v.replace(" ","T")).getTime())}}
-function cZerar(c,t){if(c.tipo==="up"){if(t>Date.now()+6e4){aviso("Essa hora ainda não chegou");return}const feito=t-c.t;if(feito>(c.rec||0))c.rec=feito;c.rz=(c.rz||0)+1}c.t=t;salvar();cDesenhar();aviso(c.tipo==="up"?"Zerado. Bora de novo 💪":"Data mudada")}
+function cZerar(c,t){const novo=t>Date.now()?"down":"up";if(c.tipo==="up"&&novo==="up"){const feito=t-c.t;if(feito>(c.rec||0))c.rec=feito;c.rz=(c.rz||0)+1}const mudou=c.tipo!==novo;c.tipo=novo;c.t=t;if(mudou)cAba=novo;salvar();cDesenhar();aviso(mudou?(novo==="down"?"Data futura: foi pra Faltam":"Já passou: foi pra Dias desde"):(novo==="up"?"Zerado. Bora de novo 💪":"Data mudada"))}
 let cMenu=null,cMenuT;
 function cDesenhar(){
   document.querySelectorAll(".ctab button").forEach(b=>b.classList.toggle("on",b.dataset.k===cAba));
@@ -292,10 +292,14 @@ function cDesenhar(){
   cTick()}
 function cTick(){const agora=Date.now();document.querySelectorAll("#cLista .ct").forEach(el=>{const c=el._c;if(!c)return;if(c.tipo==="down"&&c.t<=agora)return;el.querySelector("[data-t]").innerHTML=dur(c.tipo==="up"?agora-c.t:c.t-agora).txt})}
 document.querySelectorAll(".ctab button").forEach(b=>b.onclick=()=>{cAba=b.dataset.k;cDesenhar()});
-$("#cNovo").onclick=()=>{const f=$("#cForm");f.hidden=!f.hidden;$("#cNovo").hidden=!f.hidden;if(!f.hidden)$("#cNome").focus()};
+let cFT;const cFechar=()=>{clearTimeout(cFT);$("#cForm").hidden=true;$("#cNovo").hidden=false};
+const cAdiar=()=>{clearTimeout(cFT);cFT=setTimeout(cFechar,30000)};
+$("#cNovo").onclick=()=>{$("#cForm").hidden=false;$("#cNovo").hidden=true;$("#cNome").focus();cAdiar()};
+$("#cCanc").onclick=()=>{$("#cNome").value="";$("#cData").value="";cFechar()};
+["input","change","focusin"].forEach(ev=>$("#cForm").addEventListener(ev,cAdiar));
 $("#cForm").onsubmit=e=>{e.preventDefault();const n=$("#cNome").value.trim();if(!n)return;
   const v=$("#cData").value;const t=v?new Date(v).getTime():Date.now();
-  S.cont.push({id:cId(),nome:n,tipo:cAba,t,disc:$("#cDisc").checked});salvar();$("#cForm").hidden=true;$("#cNovo").hidden=false;$("#cNome").value="";$("#cData").value="";$("#cDisc").checked=false;cDesenhar()};
+  const tp=t>Date.now()+6e4?"down":"up";if(tp!==cAba)cAba=tp;S.cont.push({id:cId(),nome:n,tipo:tp,t,disc:$("#cDisc").checked});salvar();$("#cForm").hidden=true;$("#cNovo").hidden=false;$("#cNome").value="";$("#cData").value="";$("#cDisc").checked=false;cDesenhar()};
 // importar do Jarvis: #c=<base64 JSON> (fica só no aparelho)
 if(location.hash.startsWith("#c=")){try{const a=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));a.forEach(c=>{if(!S.cont.some(k=>k.nome===c.nome&&k.tipo===c.tipo))S.cont.push({id:cId(),...c})});salvar();aviso("Contadores importados")}catch(e){}history.replaceState(null,"",location.pathname)}
 cDesenhar();setInterval(()=>{if(document.visibilityState==="visible")cTick()},1000);
