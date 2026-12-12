@@ -97,6 +97,7 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 
 <section data-pg="hoje"><h2>Hábitos</h2><div id="habitos"></div></section>
 <section data-pg="hoje"><h2>Diárias <span id="diaConta"></span></h2><div id="diarias"></div></section>
+<section data-pg="hoje" id="duoBox" hidden><div id="duo"></div></section>
 
 <section data-pg="hoje"><h2>Últimos 7 dias</h2><div class="semana" id="semana"></div></section>
 
@@ -219,10 +220,49 @@ async function ultimo(topico){
   const ls=(await r.text()).trim().split("\n").filter(Boolean).map(l=>JSON.parse(l)).filter(m=>m.event==="message");
   return ls[ls.length-1];
 }
+// Cartão do Duolingo pro app Jarvis (aba Hoje). Lê o bloco "duolingo" do painel.json que o app já recebe.
+// Uso: onde a aba Hoje desenha o painel → el.insertAdjacentHTML("beforeend", cartaoDuolingo(painel));
+function cartaoDuolingo(painel) {
+  const d = painel && painel.duolingo;
+  if (!d) return "";
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
+  const NOME = { seg: "S", ter: "T", qua: "Q", qui: "Q", sex: "S", sab: "S", dom: "D" };
+  const feitos = new Set(d.dias_robo || []);
+  const porDia = d.por_dia || {};
+  const maxXp = Math.max(1, ...Object.values(porDia));
+  const bolinhas = DIAS.map((k) => {
+    const xp = porDia[k];
+    const fez = xp ? xp > 0 : feitos.has(k);
+    const alt = xp != null ? Math.round(8 + 28 * (xp / maxXp)) : 0;
+    return `<div style="flex:1;text-align:center">
+      ${xp != null ? `<div style="height:36px;display:flex;align-items:flex-end;justify-content:center"><div title="${esc(xp)} XP" style="width:60%;height:${alt}px;border-radius:4px;background:${fez ? "#58cc02" : "#3334"}"></div></div>` : ""}
+      <div style="width:22px;height:22px;margin:4px auto 2px;border-radius:50%;background:${fez ? "#58cc02" : "transparent"};border:2px solid ${fez ? "#58cc02" : "#8886"}"></div>
+      <small>${NOME[k]}</small></div>`;
+  }).join("");
+  const linhas = [];
+  if (d.dias != null) linhas.push(`<b>${esc(d.dias)}/7</b> dias`);
+  if (d.xp != null) linhas.push(`<b>${esc(d.xp)}</b> XP`);
+  if (d.minutos != null) linhas.push(`${esc(d.minutos)} min`);
+  if (d.ofensiva != null) linhas.push(`🔥 ${esc(d.ofensiva)}`);
+  const melhor = d.melhor ? `Melhor dia: <b>${esc(d.melhor.dia)}</b>${d.melhor.xp != null ? ` (${esc(d.melhor.xp)} XP)` : ""}` : "";
+  const antes = (d.antes || []).map((s) => `${esc(s.semana)}: ${s.xp != null ? esc(s.xp) + " XP" : "?"}${s.dias != null ? " · " + esc(s.dias) + "d" : ""}`).join(" &nbsp; ");
+  const rodape = d.fonte === "robô" ? "pelo robô (o e-mail do Duolingo chega no fim da semana)" : "pelo " + esc(d.fonte);
+  return `<section class="cartao" style="padding:12px;border-radius:12px;margin:8px 0;border:1px solid #8884">
+    <div style="display:flex;justify-content:space-between"><b>🦉 Duolingo</b><small>semana ${esc(d.semana)}${d.liga ? " · Liga " + esc(d.liga) : ""}</small></div>
+    <div style="display:flex;gap:4px;margin:8px 0">${bolinhas}</div>
+    <div>${linhas.join(" · ")}</div>
+    ${melhor ? `<div>${melhor}</div>` : ""}
+    ${antes ? `<small style="opacity:.7">Antes: ${antes}</small><br>` : ""}
+    <small style="opacity:.6">${rodape}</small>
+  </section>`;
+}
+if (typeof module !== "undefined") module.exports = { cartaoDuolingo };
 function desenharJarvis(){
   const R=S.recado, P=S.painel;
   if(R){$("#recadoBox").hidden=false;$("#recado").textContent=(R.title?R.title+"\n":"")+R.message;
     $("#recadoHora").textContent=new Date(R.time*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+  {const dh=cartaoDuolingo(P); $("#duoBox").hidden=!dh; $("#duo").innerHTML=dh;}
   if(P){
     $("#dinBox").hidden=false; $("#dinData").textContent="atualizado "+P.atualizado.slice(8,10)+"/"+P.atualizado.slice(5,7);
     const tot=P.saldo.reduce((a,x)=>a+x.valor,0), hoje=hojeStr();
