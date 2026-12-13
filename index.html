@@ -83,6 +83,13 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 <section class="recado" id="recadoBox" data-pg="hoje" hidden><h2>Recado do Jarvis <span id="recadoHora"></span></h2><p id="recado"></p></section>
 <section class="din" id="dinBox" data-pg="din" hidden><h2>Dinheiro <span id="dinData"></span></h2><div id="din"></div></section>
 
+<section id="plano" class="din" data-pg="din"><h2>Plano das contas <span id="plData"></span></h2>
+  <div id="plTopo"></div><div class="barra"><i id="plBar" style="width:0"></i></div><div id="plRitmo" class="sub"></div>
+  <div id="plLista"></div>
+  <form id="plEnt" style="display:flex;gap:6px;margin-top:8px"><input id="plEv" inputmode="decimal" placeholder="Entrou hoje (pizzaria, Shopee…)" autocomplete="off"><button class="btn cinza" style="width:auto;margin:0">+</button></form>
+  <form id="plNova" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="plNome" placeholder="Nova conta" autocomplete="off" style="flex:2;min-width:110px"><input id="plValor" inputmode="decimal" placeholder="R$" style="flex:1;min-width:70px"><input id="plDia" type="date" style="flex:1;min-width:120px"><button class="btn cinza" style="width:auto;margin:0">+</button></form>
+  <button class="btn cinza" id="plSaldo" type="button" style="margin-top:6px">Atualizar quanto tenho agora</button>
+</section>
 <section id="b99" data-pg="din"><h2>99 hoje <span id="h99"></span></h2>
   <div><span class="big" id="t99">R$ 0,00</span> <span class="sub" id="m99">de R$ 100</span></div>
   <div class="barra"><i id="bar99" style="width:0"></i></div>
@@ -277,28 +284,82 @@ function desenharJarvis(){
     $("#din").innerHTML=h;
   }
 }
+
+// ===== Plano das contas (12/12): contas do painel + o que ele marca; recalcula a meta do Inter =====
+const num=s=>{s=String(s||"").trim().replace(/[R$\s]/g,"");return parseFloat(s.includes(",")?s.replace(/\./g,"").replace(",","."):s)};
+const agoraLocal=()=>{const n=new Date();return new Date(n.getTime()-n.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+function plano(){
+  const P=S.painel||{}, L=S.plano||(S.plano={contas:[],pagos:[],saldo:null});
+  (P.proximos||[]).filter(x=>x.tipo==="sai").forEach(x=>{const id=x.data+"|"+x.o_que;
+    if(!L.contas.some(c=>c.id===id)) L.contas.push({id,o_que:x.o_que,valor:x.valor,data:x.data,pago:0})});
+  // saldo de partida: o do painel (Bipa, hora em que chegou) ou o que ele digitou, o mais novo
+  L.ent=L.ent||[];
+  const sp={valor:(P.saldo||[]).reduce((a,x)=>a+x.valor,0),quando:S.painelHora||(P.atualizado||"2000-01-01")+"T00:00"};
+  const base=L.saldo&&L.saldo.quando>sp.quando?L.saldo:sp, bq=base.quando, bd=bq.slice(0,10), hoje=hojeStr();
+  let ganhos=L.ent.filter(e=>e.quando>bq).reduce((a,e)=>a+e.valor,0); // entradas na mão (pizzaria, 99 na mão…)
+  Object.entries(S.dias).forEach(([d,v])=>{if(d>bd&&d!==hoje)ganhos+=v.t99||0});         // 99 automática dos dias depois
+  const H=S.hoje&&S.hoje.data===hoje?S.hoje:null;
+  if(H) ganhos+=bd<hoje?H.total:H.itens.filter(i=>i.hora>bq.slice(11)).reduce((a,i)=>a+i.valor,0);
+  const tenho=base.valor+ganhos-L.pagos.filter(p=>p.quando>bq).reduce((a,p)=>a+p.valor,0);
+  return {L,P,tenho};
+}
+function ganhoDia(d){const v=S.dias[d]||{},s=a=>(a||[]).reduce((x,y)=>x+y,0);return (v.t99||0)+s(v.m99)+s(v.ent)}
+function desenharPlano(){
+  const {L,P,tenho}=plano(), hoje=hojeStr();
+  const metaData=(P.meta&&P.meta.data)||L.contas.reduce((m,c)=>c.data>m?c.data:m,hoje);
+  const abertas=L.contas.filter(c=>c.valor-c.pago>0.004).sort((a,b)=>a.data<b.data?-1:1);
+  const ate=abertas.filter(c=>c.data<=metaData), deve=ate.reduce((a,c)=>a+c.valor-c.pago,0);
+  const falta=Math.max(0,deve-tenho), dias=Math.max(1,Math.round((new Date(metaData+"T12:00")-new Date(hoje+"T12:00"))/864e5));
+  const porDia=falta/dias, total=L.contas.filter(c=>c.data<=metaData).reduce((a,c)=>a+c.valor,0);
+  const feito=total-deve+Math.max(0,Math.min(tenho,deve));
+  $("#plData").textContent="até "+metaData.slice(8,10)+"/"+metaData.slice(5,7);
+  $("#plTopo").innerHTML=`<div class="big">${dias} dia${dias>1?"s":""} pro Inter</div>
+   <div class="linha"><span>Tenho agora</span><b>R$ ${brl(tenho)}</b></div>
+   <div class="linha"><span>Contas até lá</span><b class="sai">R$ ${brl(deve)}</b></div>
+   <div class="linha"><span>Falta juntar</span><b class="${falta>0?"sai":"ent"}">R$ ${brl(falta)}</b></div>
+   <div class="meta">🎯 Fazer <b>R$ ${brl(porDia)}/dia</b> (${brl(falta)} ÷ ${dias} dias)</div>`;
+  $("#plBar").style.width=(total?Math.min(100,feito/total*100):0)+"%";
+  // ritmo: média dos últimos 7 dias com registro (hoje entra se já tiver ganho)
+  const ds=[];for(let i=0;i<7;i++){const d=hojeStr(new Date(Date.now()-i*864e5)); if(S.dias[d]&&(i>0||ganhoDia(d)>0)) ds.push(ganhoDia(d))}
+  const media=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:0, gh=ganhoDia(hoje);
+  $("#plRitmo").innerHTML=ds.length?`Média ${ds.length} dia${ds.length>1?"s":""}: <b class="${media>=porDia?"ent":"sai"}">R$ ${brl(media)}/dia</b> — ${media>=porDia?"✅ acima":"⚠ abaixo"} do necessário (${media>=porDia?"+":"−"}${brl(Math.abs(media-porDia))}). Hoje: R$ ${brl(gh)}${gh>=porDia?" ✓":` (faltam ${brl(porDia-gh)})`}`:"Sem ganhos lançados ainda: a média aparece quando tu somar a 99 ou uma entrada.";
+  $("#plLista").innerHTML=abertas.map(c=>{const f=c.valor-c.pago, atr=c.data<hoje;
+    return `<div class="linha"><span>${c.data.slice(8,10)}/${c.data.slice(5,7)} · ${c.o_que}${c.pago?` <span class="sub">(pago ${brl(c.pago)})</span>`:""}${atr?' <span class="sai">atrasada</span>':""}</span><span><b class="sai">${brl(f)}</b> <button class="btn cinza" data-pg-pagar="${c.id}" style="width:auto;margin:0 0 0 6px;padding:4px 8px">Paguei</button></span></div>`}).join("")
+   +(L.contas.length>abertas.length?`<div class="sub" style="margin-top:6px">Pagas: ${L.contas.filter(c=>!abertas.includes(c)).map(c=>c.o_que).join(" · ")}</div>`:"");
+}
+document.addEventListener("click",e=>{const id=e.target.dataset&&e.target.dataset.pgPagar; if(!id)return;
+  const {L}=plano(), c=L.contas.find(x=>x.id===id); if(!c)return;
+  const v=num(prompt(`Quanto pagou de "${c.o_que}"?`,brl(c.valor-c.pago))); if(!(v>0))return;
+  c.pago=Math.min(c.valor,c.pago+v); L.pagos.push({id,valor:v,quando:agoraLocal()});
+  salvar(); desenharPlano(); aviso("Pago ✓ recalculado")});
+$("#plEnt").onsubmit=e=>{e.preventDefault();const v=num($("#plEv").value);if(!(v>0))return;(dia().ent=dia().ent||[]).push(v);plano().L.ent.push({valor:v,quando:agoraLocal()});$("#plEv").value="";salvar();desenharPlano();aviso("Entrada somada ✓")};
+$("#plNova").onsubmit=e=>{e.preventDefault();const n=$("#plNome").value.trim(),v=num($("#plValor").value),d=$("#plDia").value;
+  if(!n||!(v>0)||!d)return aviso("Preenche nome, valor e data");const {L}=plano();L.contas.push({id:d+"|"+n,o_que:n,valor:v,data:d,pago:0});
+  $("#plNome").value=$("#plValor").value="";salvar();desenharPlano();aviso("Conta somada ✓")};
+$("#plSaldo").onclick=()=>{const v=num(prompt("Quanto tu tem agora (Bipa + dinheiro)?"));if(isNaN(v))return;
+  const {L}=plano();L.saldo={valor:v,quando:agoraLocal()};salvar();desenharPlano();aviso("Saldo atualizado ✓")};
 function desenhar99(){
   const H=S.hoje&&S.hoje.data===hojeStr()?S.hoje:{total:0,itens:[],meta:100};
   const man=dia().m99||[], tot=H.total+man.reduce((a,b)=>a+b,0), meta=H.meta||100;
-  $("#t99").textContent="R$ "+brl(tot); $("#m99").textContent="de R$ "+brl(meta)+(tot>=meta?" ✓ meta batida":"");
+  if(dia().t99!==H.total){dia().t99=H.total;salvar()} $("#t99").textContent="R$ "+brl(tot); $("#m99").textContent="de R$ "+brl(meta)+(tot>=meta?" ✓ meta batida":"");
   $("#bar99").style.width=Math.min(100,tot/meta*100)+"%";
   const ls=[...H.itens.map(i=>`${i.hora} ${i.de}: ${brl(i.valor)}`),...man.map(v=>`na mão: ${brl(v)}`)];
   $("#l99").textContent=ls.length?ls.join(" · "):"Os ganhos entram sozinhos pelas notificações (e pelo saque na Bipa).";
   $("#h99").textContent=H.itens.length?"automático ✓":"";
 }
 $("#f99").onsubmit=e=>{e.preventDefault();const v=parseFloat($("#v99").value.replace(/\./g,"").replace(",","."));
-  if(!(v>0))return;(dia().m99=dia().m99||[]).push(v);$("#v99").value="";salvar();desenhar99();aviso("Somado ✓")};
+  if(!(v>0))return;(dia().m99=dia().m99||[]).push(v);plano().L.ent.push({valor:v,quando:agoraLocal()});desenharPlano();$("#v99").value="";salvar();desenhar99();aviso("Somado ✓")};
 async function buscarJarvis(){
   if(!S.topico) return;
   try{const r=await ultimo(base()); if(r){S.recado={title:r.title||"",message:r.message,time:r.time};}}catch{}
   try{const r=await fetch(`https://ntfy.sh/${encodeURIComponent(base())}/json?poll=1&since=24h`);
     const ms=(await r.text()).trim().split("\n").filter(Boolean).map(l=>JSON.parse(l));
     if(ms.some(m=>m.title==="Check-ins feitos ✓"&&hojeStr(new Date(m.time*1000))===hojeStr()&&/Shopee: .*check-in/.test(m.message))){dia().d.shopee=1;tela()}}catch{}
-  try{const p=await ultimo(base()+"-painel"); if(p){S.painel=JSON.parse(p.message);}}catch{}
+  try{const p=await ultimo(base()+"-painel"); if(p){S.painel=JSON.parse(p.message);const n=new Date(p.time*1000);S.painelHora=new Date(n.getTime()-n.getTimezoneOffset()*6e4).toISOString().slice(0,16);}}catch{}
   try{const h=await ultimo(base()+"-hoje"); if(h){S.hoje=JSON.parse(h.message);}}catch{}
-  salvar(); desenharJarvis(); desenhar99();
+  salvar(); desenharJarvis(); desenhar99(); desenharPlano();
 }
-desenharJarvis(); desenhar99(); buscarJarvis(); setInterval(buscarJarvis,5*60000);
+desenharJarvis(); desenhar99(); desenharPlano(); buscarJarvis(); setInterval(buscarJarvis,5*60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscarJarvis()});
 
 
