@@ -105,6 +105,7 @@ details summary{cursor:pointer;color:var(--sub);padding:10px 0}
 <section data-pg="hoje"><h2>Hábitos</h2><div id="habitos"></div></section>
 <section data-pg="hoje"><h2>Diárias <span id="diaConta"></span></h2><div id="diarias"></div></section>
 <section data-pg="hoje" id="duoBox" hidden><div id="duo"></div></section>
+<section data-pg="hoje" id="metaBox" hidden><div id="meta"></div></section>
 
 <section data-pg="hoje"><h2>Últimos 7 dias</h2><div class="semana" id="semana"></div></section>
 
@@ -265,11 +266,43 @@ function cartaoDuolingo(painel) {
   </section>`;
 }
 if (typeof module !== "undefined") module.exports = { cartaoDuolingo };
+// Cartão da meta de ganhos pro app Jarvis (aba Dinheiro ou Hoje). Lê o bloco "meta_ganhos" do painel.json
+// que o app já recebe pelo ntfy (o Vigia refaz o bloco sozinho; tarefa 22, Duet 14/12).
+// Uso: onde a aba desenha o painel → el.insertAdjacentHTML("beforeend", cartaoMetaGanhos(painel));
+function cartaoMetaGanhos(painel) {
+  const m = painel && painel.meta_ganhos;
+  if (!m || m.alvo == null) return "";
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const rs = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const dm = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "?");
+  const pct = Math.max(0, Math.min(100, Number(m.pct) || 0));
+  let destaque, cor;
+  if (m.pronto) { destaque = "✅ Meta batida!"; cor = "#2e7d32"; }
+  else if (m.acabou_prazo) { destaque = `Prazo passou: faltaram <b>R$ ${rs(m.falta)}</b>`; cor = "#c62828"; }
+  else {
+    destaque = `<b style="font-size:1.4em">R$ ${rs(m.por_dia)}</b>/dia nos próximos <b>${esc(m.dias)}</b> dias`;
+    cor = m.adiantado >= 0 ? "#2e7d32" : "#ef6c00";
+  }
+  const ritmo = m.pronto || m.acabou_prazo || m.adiantado == null ? "" :
+    (m.adiantado >= 0 ? `🟢 adiantado R$ ${rs(m.adiantado)}` : `🟠 atrasado R$ ${rs(-m.adiantado)}`) +
+    (m.media != null ? ` · média ${rs(m.media)}/dia` : "") + ` · no começo era ${rs(m.por_dia_inicio)}/dia`;
+  const ultimos = (m.ultimos || []).slice(0, 3).map((i) => `${esc(i.data)} +${rs(i.valor)} ${esc(i.o_que)}`).join("<br>");
+  return `<section class="cartao" style="padding:12px;border-radius:12px;margin:8px 0;border:1px solid #8884">
+    <div style="display:flex;justify-content:space-between"><b>🎯 Meta da 99/Shopee</b><small>até ${esc(dm(m.ate))}</small></div>
+    ${m.texto ? `<small style="opacity:.7">${esc(m.texto)}</small>` : ""}
+    <div style="margin:8px 0;color:${cor}">${destaque}</div>
+    <div style="height:10px;border-radius:5px;background:#8883;overflow:hidden"><div style="height:100%;width:${pct}%;background:${cor}"></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:4px"><small>entrou <b>R$ ${rs(m.entrou)}</b> (${pct}%)</small><small>falta <b>R$ ${rs(m.falta)}</b> de ${rs(m.alvo)}</small></div>
+    ${ritmo ? `<small style="opacity:.8">${ritmo}</small><br>` : ""}
+    ${ultimos ? `<small style="opacity:.6">${ultimos}</small>` : ""}
+  </section>`;
+}
 function desenharJarvis(){
   const R=S.recado, P=S.painel;
   if(R){$("#recadoBox").hidden=false;$("#recado").textContent=(R.title?R.title+"\n":"")+R.message;
     $("#recadoHora").textContent=new Date(R.time*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
   {const dh=cartaoDuolingo(P); $("#duoBox").hidden=!dh; $("#duo").innerHTML=dh;}
+  {const mh=cartaoMetaGanhos(P); $("#metaBox").hidden=!mh; $("#meta").innerHTML=mh;}
   if(P){
     $("#dinBox").hidden=false; $("#dinData").textContent="atualizado "+P.atualizado.slice(8,10)+"/"+P.atualizado.slice(5,7);
     const tot=P.saldo.reduce((a,x)=>a+x.valor,0), hoje=hojeStr();
